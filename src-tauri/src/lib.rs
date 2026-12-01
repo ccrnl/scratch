@@ -305,6 +305,15 @@ impl SearchIndex {
         Ok(())
     }
 
+    fn delete_notes(&self, ids: &[String]) -> Result<()> {
+        let mut writer = self.writer.lock().expect("search writer mutex");
+        for id in ids {
+            writer.delete_term(tantivy::Term::from_field_text(self.id_field, id));
+        }
+        writer.commit()?;
+        Ok(())
+    }
+
     fn search(&self, query_str: &str, limit: usize) -> Result<Vec<SearchResult>> {
         // `tag:foo` (or `#foo`) is an exact tag lookup, not a full-text search.
         if let Some(tag) = query_str
@@ -1431,6 +1440,43 @@ async fn delete_note(id: String, state: State<'_, AppState>) -> Result<(), Strin
     {
         let mut cache = state.notes_cache.write().expect("cache write lock");
         cache.remove(&id);
+    }
+
+    Ok(())
+}
+
+#[tauri::command]
+async fn delete_notes(ids: Vec<String>, state: State<'_, AppState>) -> Result<(), String> {
+    let folder = {
+        let app_config = state.app_config.read().expect("app_config read lock");
+        app_config
+            .notes_folder
+            .clone()
+            .ok_or("Notes folder not set")?
+    };
+
+    let folder_path = PathBuf::from(&folder);
+    for id in &ids {
+        let file_path = abs_path_from_id(&folder_path, id)?;
+        if file_path.exists() {
+            fs::remove_file(&file_path)
+                .await
+                .map_err(|e| e.to_string())?;
+        }
+    }
+
+    {
+        let index = state.search_index.lock().expect("search index mutex");
+        if let Some(ref search_index) = *index {
+            let _ = search_index.delete_notes(&ids);
+        }
+    }
+
+    {
+        let mut cache = state.notes_cache.write().expect("cache write lock");
+        for id in &ids {
+            cache.remove(id);
+        }
     }
 
     Ok(())
@@ -5268,6 +5314,7 @@ pub fn run() {
             read_note,
             save_note,
             delete_note,
+            delete_notes,
             create_note,
             list_folders,
             create_folder,

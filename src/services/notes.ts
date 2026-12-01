@@ -25,6 +25,10 @@ export async function deleteNote(id: string): Promise<void> {
   return invoke("delete_note", { id });
 }
 
+export async function deleteNotes(ids: string[]): Promise<void> {
+  return invoke("delete_notes", { ids });
+}
+
 export async function createNote(targetFolder?: string): Promise<Note> {
   return invoke("create_note", { targetFolder: targetFolder ?? null });
 }

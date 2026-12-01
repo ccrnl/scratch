@@ -713,7 +713,7 @@ export function FolderTreeView({
     pinNote,
     unpinNote,
     duplicateNote,
-    deleteNote,
+    deleteNotes,
     moveNote,
     moveFolder,
   } = useNotes();
@@ -728,7 +728,7 @@ export function FolderTreeView({
   const [subfolderDialogOpen, setSubfolderDialogOpen] = useState(false);
   const [subfolderParent, setSubfolderParent] = useState("");
   const [noteDeleteDialogOpen, setNoteDeleteDialogOpen] = useState(false);
-  const [noteToDelete, setNoteToDelete] = useState<string | null>(null);
+  const [notesToDelete, setNotesToDelete] = useState<string[]>([]);
   const [isDeleting, setIsDeleting] = useState(false);
   const [knownFolders, setKnownFolders] = useState<string[]>([]);
   const [smartFolders, setSmartFolders] = useState<SmartFolder[]>([]);
@@ -918,26 +918,34 @@ export function FolderTreeView({
     }
   }, [folderToDelete, deleteFolder, isDeleting]);
 
-  const openDeleteNoteDialog = useCallback((noteId: string) => {
-    setNoteToDelete(noteId);
-    setNoteDeleteDialogOpen(true);
-  }, []);
+  const openDeleteNoteDialog = useCallback(
+    (noteId: string) => {
+      const targets =
+        multiSelectedNoteIds.has(noteId) && multiSelectedNoteIds.size > 1
+          ? Array.from(multiSelectedNoteIds)
+          : [noteId];
+      setNotesToDelete(targets);
+      setNoteDeleteDialogOpen(true);
+    },
+    [multiSelectedNoteIds],
+  );
 
   const handleNoteDeleteConfirm = useCallback(async () => {
-    if (noteToDelete && !isDeleting) {
+    if (notesToDelete.length > 0 && !isDeleting) {
       setIsDeleting(true);
       try {
-        await deleteNote(noteToDelete);
-        setNoteToDelete(null);
+        await deleteNotes(notesToDelete);
+        setMultiSelectedNoteIds(new Set());
+        setNotesToDelete([]);
         setNoteDeleteDialogOpen(false);
       } catch (error) {
-        console.error("Failed to delete note:", error);
-        toast.error("Failed to delete note");
+        console.error("Failed to delete notes:", error);
+        toast.error("Failed to delete notes");
       } finally {
         setIsDeleting(false);
       }
     }
-  }, [noteToDelete, deleteNote, isDeleting]);
+  }, [notesToDelete, deleteNotes, isDeleting, setMultiSelectedNoteIds]);
 
   const handleRenameConfirm = useCallback(
     async (newName: string) => {
@@ -1303,10 +1311,15 @@ export function FolderTreeView({
       >
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete note?</AlertDialogTitle>
+            <AlertDialogTitle>
+              {notesToDelete.length > 1
+                ? `Delete ${notesToDelete.length} notes?`
+                : "Delete note?"}
+            </AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete the note and all its content. This
-              action cannot be undone.
+              {notesToDelete.length > 1
+                ? "This will permanently delete the selected notes and all their content. This action cannot be undone."
+                : "This will permanently delete the note and all its content. This action cannot be undone."}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>

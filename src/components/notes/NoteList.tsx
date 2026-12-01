@@ -278,7 +278,7 @@ export function NoteList({
     notes,
     selectedNoteId,
     selectNote,
-    deleteNote,
+    deleteNotes,
     duplicateNote,
     pinNote,
     unpinNote,
@@ -288,7 +288,7 @@ export function NoteList({
   } = useNotes();
 
   const [deleteDialogOpen, setDeleteDialogOpen] = useState(false);
-  const [noteToDelete, setNoteToDelete] = useState<string | null>(null);
+  const [notesToDelete, setNotesToDelete] = useState<string[]>([]);
   const [moveDialogOpen, setMoveDialogOpen] = useState(false);
   const [noteToMove, setNoteToMove] = useState<string | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -311,21 +311,36 @@ export function NoteList({
   );
 
   const handleDeleteConfirm = useCallback(async () => {
-    if (noteToDelete) {
-      try {
-        await deleteNote(noteToDelete);
-        setNoteToDelete(null);
-        setDeleteDialogOpen(false);
-      } catch (error) {
-        console.error("Failed to delete note:", error);
-      }
+    if (notesToDelete.length === 0) return;
+    try {
+      await deleteNotes(notesToDelete);
+      setMultiSelectedNoteIds(new Set());
+      setNotesToDelete([]);
+      setDeleteDialogOpen(false);
+    } catch (error) {
+      console.error("Failed to delete notes:", error);
     }
-  }, [noteToDelete, deleteNote]);
+  }, [notesToDelete, deleteNotes, setMultiSelectedNoteIds]);
 
-  const openDeleteDialogForNote = useCallback((noteId: string) => {
-    setNoteToDelete(noteId);
-    setDeleteDialogOpen(true);
-  }, []);
+  const openDeleteDialogForNote = useCallback(
+    (noteId: string) => {
+      const targets =
+        multiSelectedNoteIds.has(noteId) && multiSelectedNoteIds.size > 1
+          ? Array.from(multiSelectedNoteIds)
+          : [noteId];
+      setNotesToDelete(targets);
+      setDeleteDialogOpen(true);
+    },
+    [multiSelectedNoteIds],
+  );
+
+  const isBatchDelete = notesToDelete.length > 1;
+  const deleteTitle = isBatchDelete
+    ? `Delete ${notesToDelete.length} notes?`
+    : "Delete note?";
+  const deleteDescription = isBatchDelete
+    ? "This will permanently delete the selected notes and all their content. This action cannot be undone."
+    : "This will permanently delete the note and all its content. This action cannot be undone.";
 
   const openMoveDialogForNote = useCallback((noteId: string) => {
     setNoteToMove(noteId);
@@ -531,10 +546,9 @@ export function NoteList({
         >
           <AlertDialogContent>
             <AlertDialogHeader>
-              <AlertDialogTitle>Delete note?</AlertDialogTitle>
+              <AlertDialogTitle>{deleteTitle}</AlertDialogTitle>
               <AlertDialogDescription>
-                This will permanently delete the note and all its content. This
-                action cannot be undone.
+                {deleteDescription}
               </AlertDialogDescription>
             </AlertDialogHeader>
             <AlertDialogFooter>
@@ -603,10 +617,9 @@ export function NoteList({
       <AlertDialog open={deleteDialogOpen} onOpenChange={setDeleteDialogOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
-            <AlertDialogTitle>Delete note?</AlertDialogTitle>
+            <AlertDialogTitle>{deleteTitle}</AlertDialogTitle>
             <AlertDialogDescription>
-              This will permanently delete the note and all its content. This
-              action cannot be undone.
+              {deleteDescription}
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
