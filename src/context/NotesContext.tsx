@@ -36,6 +36,7 @@ interface NotesActionsContextValue {
   consumePendingNewNote: (id: string) => boolean;
   saveNote: (content: string, noteId?: string) => Promise<void>;
   deleteNote: (id: string) => Promise<void>;
+  deleteNotes: (ids: string[]) => Promise<void>;
   duplicateNote: (id: string) => Promise<void>;
   refreshNotes: () => Promise<void>;
   reloadCurrentNote: () => Promise<void>;
@@ -286,6 +287,35 @@ export function NotesProvider({ children }: { children: ReactNode }) {
         await refreshNotes();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Failed to delete note");
+      }
+    },
+    [refreshNotes]
+  );
+
+  const deleteNotes = useCallback(
+    async (ids: string[]) => {
+      try {
+        await notesService.deleteNotes(ids);
+
+        const currentSettings = await notesService.getSettings();
+        const pinnedIds = currentSettings.pinnedNoteIds || [];
+        if (pinnedIds.some((pinId) => ids.includes(pinId))) {
+          await notesService.updateSettings({
+            ...currentSettings,
+            pinnedNoteIds: pinnedIds.filter((pinId) => !ids.includes(pinId)),
+          });
+        }
+
+        setSelectedNoteId((prevId) => {
+          if (prevId && ids.includes(prevId)) {
+            setCurrentNote(null);
+            return null;
+          }
+          return prevId;
+        });
+        await refreshNotes();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to delete notes");
       }
     },
     [refreshNotes]
@@ -738,6 +768,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       consumePendingNewNote,
       saveNote,
       deleteNote,
+      deleteNotes,
       duplicateNote,
       refreshNotes,
       reloadCurrentNote,
@@ -760,6 +791,7 @@ export function NotesProvider({ children }: { children: ReactNode }) {
       consumePendingNewNote,
       saveNote,
       deleteNote,
+      deleteNotes,
       duplicateNote,
       refreshNotes,
       reloadCurrentNote,
