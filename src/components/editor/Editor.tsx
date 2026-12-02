@@ -154,6 +154,7 @@ import { useTheme } from "../../context/ThemeContext";
 import { Frontmatter } from "./Frontmatter";
 import {
   HtmlBlock,
+  HtmlContainer,
   HtmlInline,
   Kbd,
   Subscript,
@@ -1446,6 +1447,7 @@ export function Editor({
         },
       }),
       Frontmatter,
+      HtmlContainer,
       HtmlBlock.configure({ resolveSrc: resolveHtmlSrc }),
       HtmlInline.configure({ resolveSrc: resolveHtmlSrc }),
       Kbd,

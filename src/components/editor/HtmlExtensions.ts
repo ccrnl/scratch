@@ -6,6 +6,7 @@ import {
   type JSONContent,
   type MarkdownToken,
 } from "@tiptap/core";
+import { Lexer, Tokenizer, marked } from "marked";
 import { NodeSelection } from "@tiptap/pm/state";
 import { ReactNodeViewRenderer } from "@tiptap/react";
 import {
@@ -64,7 +65,59 @@ function untilBlankLine(src: string): number {
   return blank === -1 ? src.length : blank + 1;
 }
 
+// Containers whose markdown content stays editable in the document
+const CONTAINER_TAGS = new Set([
+  "div", "section", "article", "aside", "center", "main", "header", "footer",
+  "figure",
+]);
+
+const SAFE_ATTRIBUTES = new Set(["align", "style", "title", "dir", "lang"]);
+const ATTRIBUTE_RE = /([\w:-]+)(?:\s*=\s*(?:"([^"]*)"|'([^']*)'|([^\s"'>]+)))?/g;
+
+interface ContainerMatch {
+  tag: string;
+  attrs: string;
+  inner: string;
+  raw: string;
+}
+
+function matchContainer(src: string): ContainerMatch | undefined {
+  const open = src.match(/^<([a-zA-Z][\w-]*)\b([^>]*)>/);
+  if (!open) return undefined;
+  const tag = open[1].toLowerCase();
+  if (!CONTAINER_TAGS.has(tag) || open[0].endsWith("/>")) return undefined;
+
+  const length = balancedLength(src, tag);
+  if (length === -1) return undefined;
+  const closeStart = src.lastIndexOf("</", length);
+  return {
+    tag,
+    attrs: open[2].trim(),
+    inner: src.slice(open[0].length, closeStart),
+    raw: src.slice(0, lineEnd(src, length)),
+  };
+}
+
+function safeAttributes(raw: string): Record<string, string> {
+  const result: Record<string, string> = {};
+  for (const match of raw.matchAll(ATTRIBUTE_RE)) {
+    const name = match[1].toLowerCase();
+    if (!SAFE_ATTRIBUTES.has(name)) continue;
+    result[name] = match[2] ?? match[3] ?? match[4] ?? "";
+  }
+  return result;
+}
+
+/**
+ * Lex the inner markdown with an isolated lexer. marked shares one tokenizer
+ * between lexers, so reusing the active lexer would redirect the outer one.
+ */
+function lexInnerMarkdown(inner: string) {
+  return Lexer.lex(inner, { ...marked.defaults, tokenizer: new Tokenizer() });
+}
+
 function tokenizeBlockHtml(src: string): string | undefined {
+  if (matchContainer(src)) return undefined;
   const comment = src.match(COMMENT_RE);
   if (comment) return src.slice(0, lineEnd(src, comment[0].length));
 
@@ -184,6 +237,75 @@ export const HtmlBlock = Node.create<HtmlOptions>({
 
   renderMarkdown(node: JSONContent) {
     return String(node.attrs?.html ?? "");
+  },
+});
+
+/** HTML wrapper (div, section…) around markdown that stays editable. */
+export const HtmlContainer = Node.create({
+  name: "htmlContainer",
+  group: "block",
+  content: "block+",
+  defining: true,
+
+  addAttributes() {
+    return {
+      tag: { default: "div", rendered: false },
+      attrs: { default: "", rendered: false },
+    };
+  },
+
+  parseHTML() {
+    return [{ tag: "div[data-html-container]" }];
+  },
+
+  renderHTML({ node }) {
+    return [
+      node.attrs.tag,
+      {
+        ...safeAttributes(node.attrs.attrs),
+        class: "html-container",
+        "data-html-container": "",
+      },
+      0,
+    ];
+  },
+
+  markdownTokenName: "htmlContainer",
+
+  markdownTokenizer: {
+    name: "htmlContainer",
+    level: "block" as const,
+    start: (src: string) => src.search(/^[ \t]{0,3}</m),
+    tokenize(src: string) {
+      const container = matchContainer(src);
+      if (!container) return undefined;
+      return {
+        type: "htmlContainer",
+        raw: container.raw,
+        tag: container.tag,
+        attrs: container.attrs,
+        tokens: lexInnerMarkdown(container.inner),
+      };
+    },
+  },
+
+  parseMarkdown(token: MarkdownToken, helpers) {
+    const children = helpers.parseChildren(token.tokens ?? []);
+    const content = Array.isArray(children) ? children : [children];
+    return helpers.createNode(
+      "htmlContainer",
+      { tag: token.tag, attrs: token.attrs },
+      content.length > 0 ? content : [helpers.createNode("paragraph")],
+    );
+  },
+
+  renderMarkdown(node: JSONContent, helpers) {
+    const { tag, attrs } = node.attrs ?? {};
+    const open = attrs ? `<${tag} ${attrs}>` : `<${tag}>`;
+    const body = node.content
+      ? helpers.renderChildren(node.content, "\n\n")
+      : "";
+    return `${open}\n\n${body}\n\n</${tag}>`;
   },
 });
 

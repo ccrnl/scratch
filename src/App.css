@@ -728,6 +728,14 @@ html.dark {
   vertical-align: baseline;
 }
 
+/* Editable HTML wrapper around markdown content */
+.prose .html-container[align="center"] {
+  text-align: center;
+}
+.prose .html-container[align="right"] {
+  text-align: right;
+}
+
 /* Inline keyboard keys */
 .prose kbd {
   background-color: var(--color-bg-muted);
