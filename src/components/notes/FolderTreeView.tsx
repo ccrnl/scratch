@@ -178,7 +178,7 @@ const FileItem = memo(function FileItem({
   }, [isSelected]);
 
   const noteColorStyle = useMemo(
-    () => (itemColor ? getNoteColorStyle(itemColor, depth * 12 + 8) : null),
+    () => (itemColor ? getNoteColorStyle(itemColor, depth * 16 + 8) : null),
     [itemColor, depth],
   );
   const isColored = !!itemColor;
@@ -215,7 +215,7 @@ const FileItem = memo(function FileItem({
           {...attributes}
           {...listeners}
           data-note-id={note.id}
-          className={`flex items-center gap-1.5 py-1.5 cursor-pointer rounded-md select-none transition-colors ${
+          className={`flex items-center gap-1.5 py-1 cursor-pointer rounded-md select-none transition-colors ${
             isDragging
               ? "opacity-40"
               : isOver
@@ -234,7 +234,7 @@ const FileItem = memo(function FileItem({
                       : "hover:bg-bg-muted"
           }`}
           style={{
-            paddingLeft: `${depth * 12 + 8}px`,
+            paddingLeft: `${depth * 16 + 8}px`,
             paddingRight: "8px",
             ...noteColorStyle,
           }}
@@ -243,18 +243,18 @@ const FileItem = memo(function FileItem({
           tabIndex={-1}
         >
           {itemConfig?.icon ? (
-            <span className="text-sm shrink-0 leading-none">{itemConfig.icon}</span>
+            <span className="text-[13px] shrink-0 leading-none">{itemConfig.icon}</span>
           ) : isPinned ? (
-            <PinIcon className="w-4 h-4 stroke-[1.6] fill-current shrink-0 text-text-muted" />
+            <PinIcon className="w-3.5 h-3.5 stroke-[1.6] fill-current shrink-0 text-text-muted" />
           ) : (
-            <NoteIcon className="w-4 h-4 stroke-[1.6] shrink-0 opacity-50" />
+            <NoteIcon className="w-3.5 h-3.5 stroke-[1.6] shrink-0 opacity-50" />
           )}
           <div className="flex flex-col min-w-0">
-            <span className={`text-sm truncate text-text ${itemConfig?.bold ? "font-bold" : ""}`}>
+            <span className={`text-[13px] leading-tight truncate text-text ${itemConfig?.bold ? "font-bold" : ""}`}>
               {cleanTitle(note.title)}
             </span>
             {(itemConfig?.description || subtitle) && (
-              <span className="text-xs truncate text-text-muted">
+              <span className="text-[11px] leading-tight truncate text-text-muted">
                 {itemConfig?.description || subtitle}
               </span>
             )}
@@ -469,7 +469,7 @@ const FolderItemComponent = memo(function FolderItem({
         >
           <div
             ref={setDropRef}
-            className={`flex items-center gap-1.5 py-1.5 cursor-pointer rounded-md select-none transition-colors ${
+            className={`flex items-center gap-1.5 py-1 cursor-pointer rounded-md select-none transition-colors ${
               isOver
                 ? "bg-accent/10 ring-1 ring-accent"
                 : isColored
@@ -483,14 +483,14 @@ const FolderItemComponent = memo(function FolderItem({
             style={
               isColored
                 ? {
-                    marginLeft: `${depth * 12}px`,
+                    marginLeft: `${depth * 16}px`,
                     paddingLeft: "8px",
                     paddingRight: "8px",
                     ...getFolderColorStyle(folderColor!),
                     color: contrastColor!,
                   }
                 : {
-                    paddingLeft: `${depth * 12 + 8}px`,
+                    paddingLeft: `${depth * 16 + 8}px`,
                     paddingRight: "8px",
                   }
             }
@@ -499,25 +499,25 @@ const FolderItemComponent = memo(function FolderItem({
             tabIndex={-1}
           >
             {isCollapsed ? (
-              <ChevronRightIcon className={`w-4 h-4 stroke-[1.6] shrink-0 ${isColored ? "opacity-70" : "text-text-muted/60"}`} />
+              <ChevronRightIcon className={`w-3.5 h-3.5 stroke-[1.6] shrink-0 ${isColored ? "opacity-70" : "text-text-muted/60"}`} />
             ) : (
-              <ChevronDownIcon className={`w-4 h-4 stroke-[1.6] shrink-0 ${isColored ? "opacity-70" : "text-text-muted/60"}`} />
+              <ChevronDownIcon className={`w-3.5 h-3.5 stroke-[1.6] shrink-0 ${isColored ? "opacity-70" : "text-text-muted/60"}`} />
             )}
             {folderConfig?.icon && (
-              <span className="text-sm shrink-0 leading-none">{folderConfig.icon}</span>
+              <span className="text-[13px] shrink-0 leading-none">{folderConfig.icon}</span>
             )}
             {isSmart && (
               <TagIcon className="w-3.5 h-3.5 stroke-[1.6] text-text-muted/60 shrink-0" />
             )}
             <div className="flex flex-col min-w-0">
               <span
-                className={`text-sm truncate ${isColored ? "" : "text-text-muted"} ${folderConfig?.bold ? "font-bold" : ""}`}
+                className={`text-[13px] leading-tight truncate ${isColored ? "" : "text-text-muted"} ${folderConfig?.bold ? "font-bold" : ""}`}
                 title={isSmart ? `Notes tagged #${folder.smartTag}` : undefined}
               >
                 {folder.name}
               </span>
               {folderConfig?.description && (
-                <span className={`text-xs truncate ${isColored ? "opacity-70" : "text-text-muted"}`}>
+                <span className={`text-[11px] leading-tight truncate ${isColored ? "opacity-70" : "text-text-muted"}`}>
                   {folderConfig.description}
                 </span>
               )}
@@ -525,7 +525,12 @@ const FolderItemComponent = memo(function FolderItem({
           </div>
 
           {!isCollapsed && (
-            <div className="flex flex-col gap-0.5">
+            <div className="relative flex flex-col gap-0.5">
+              <span
+                aria-hidden
+                className="pointer-events-none absolute top-0 bottom-0 w-px bg-border"
+                style={{ left: `${depth * 16 + 14}px` }}
+              />
               {folder.children.map((child) => (
                 <FolderItemComponent
                   key={child.path}
@@ -578,8 +583,8 @@ const FolderItemComponent = memo(function FolderItem({
               ))}
               {isEmpty && (
                 <div
-                  className="text-sm text-text-muted/50 py-1 select-none"
-                  style={{ paddingLeft: `${(depth + 1) * 12 + 24}px` }}
+                  className="text-[13px] text-text-muted/50 py-1 select-none"
+                  style={{ paddingLeft: `${(depth + 1) * 16 + 24}px` }}
                 >
                   {isSmart ? `No notes tagged #${folder.smartTag}` : "Empty"}
                 </div>
