@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
-import { marked } from "marked";
+import { Marked } from "marked";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 
 export const HTML_EDIT_EVENT = "scratch:html-edit";
@@ -9,6 +9,9 @@ const FORBIDDEN_TAGS = [
   "style", "form", "input", "button", "textarea", "select", "iframe",
   "object", "embed", "link", "meta", "base",
 ];
+
+// Dedicated instance: @tiptap/markdown registers its tokenizers on the global one
+const htmlMarkdown = new Marked();
 
 const CONTAINER_TAGS =
   "div|section|article|aside|center|details|main|header|footer|figure";
@@ -24,7 +27,7 @@ function renderMarkdownInHtml(html: string): string {
     .replace(CONTAINER_OPEN_RE, "$1\n\n")
     .replace(CONTAINER_CLOSE_RE, "\n\n$1")
     .replace(/(<\/summary>)/gi, "$1\n\n");
-  return marked.parse(spaced, { async: false });
+  return htmlMarkdown.parse(spaced, { async: false });
 }
 
 function renderSanitized(
