@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import DOMPurify from "dompurify";
+import { Marked } from "marked";
 import { NodeViewWrapper, type NodeViewProps } from "@tiptap/react";
 
 export const HTML_EDIT_EVENT = "scratch:html-edit";
@@ -9,13 +10,35 @@ const FORBIDDEN_TAGS = [
   "object", "embed", "link", "meta", "base",
 ];
 
+// Dedicated instance: @tiptap/markdown registers its tokenizers on the global one
+const htmlMarkdown = new Marked();
+
+const CONTAINER_TAGS =
+  "div|section|article|aside|center|details|main|header|footer|figure";
+const CONTAINER_OPEN_RE = new RegExp(`(<(?:${CONTAINER_TAGS})\\b[^>]*>)`, "gi");
+const CONTAINER_CLOSE_RE = new RegExp(`(</(?:${CONTAINER_TAGS})>)`, "gi");
+
+/**
+ * Render markdown written inside HTML containers. Blank lines around container
+ * tags make the content parse as markdown, as GitHub does.
+ */
+function renderMarkdownInHtml(html: string): string {
+  const spaced = html
+    .replace(CONTAINER_OPEN_RE, "$1\n\n")
+    .replace(CONTAINER_CLOSE_RE, "\n\n$1")
+    .replace(/(<\/summary>)/gi, "$1\n\n");
+  return htmlMarkdown.parse(spaced, { async: false });
+}
+
 function renderSanitized(
   container: HTMLElement,
   html: string,
   resolveSrc: (src: string) => string,
+  withMarkdown: boolean,
 ) {
+  const source = withMarkdown ? renderMarkdownInHtml(html) : html;
   const fragment =
-    DOMPurify.sanitize(html, {
+    DOMPurify.sanitize(source, {
       USE_PROFILES: { html: true },
       FORBID_TAGS: FORBIDDEN_TAGS,
       RETURN_DOM_FRAGMENT: true,
@@ -32,12 +55,13 @@ function useSanitizedHtml<T extends HTMLElement>(
   html: string,
   resolveSrc: (src: string) => string,
   enabled: boolean,
+  withMarkdown: boolean,
 ) {
   const ref = useRef<T>(null);
   useLayoutEffect(() => {
     if (!enabled || !ref.current) return;
-    renderSanitized(ref.current, html, resolveSrc);
-  }, [html, resolveSrc, enabled]);
+    renderSanitized(ref.current, html, resolveSrc, withMarkdown);
+  }, [html, resolveSrc, enabled, withMarkdown]);
   return ref;
 }
 
@@ -132,7 +156,12 @@ export const HtmlBlockView = (props: NodeViewProps) => {
   const { editing, html, resolveSrc, startEditing, submit, cancel } =
     useHtmlNode(props);
   const comment = isComment(html);
-  const contentRef = useSanitizedHtml<HTMLDivElement>(html, resolveSrc, !editing && !comment);
+  const contentRef = useSanitizedHtml<HTMLDivElement>(
+    html,
+    resolveSrc,
+    !editing && !comment,
+    true,
+  );
   const wrapperRef = useEditRequest(startEditing);
 
   return (
@@ -162,7 +191,12 @@ export const HtmlInlineView = (props: NodeViewProps) => {
   const { editing, html, resolveSrc, startEditing, submit, cancel } =
     useHtmlNode(props);
   const comment = isComment(html);
-  const contentRef = useSanitizedHtml<HTMLSpanElement>(html, resolveSrc, !editing && !comment);
+  const contentRef = useSanitizedHtml<HTMLSpanElement>(
+    html,
+    resolveSrc,
+    !editing && !comment,
+    false,
+  );
   const wrapperRef = useEditRequest(startEditing);
 
   return (

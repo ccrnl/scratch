@@ -674,6 +674,12 @@ html.dark {
 .prose .html-embed-content > :last-child {
   margin-bottom: 0;
 }
+.prose .html-embed-content [align="center"] {
+  text-align: center;
+}
+.prose .html-embed-content [align="right"] {
+  text-align: right;
+}
 .prose .html-embed-content img {
   display: inline-block;
   max-width: 100%;
@@ -720,6 +726,14 @@ html.dark {
   min-width: 8ch;
   padding: 0 0.25rem;
   vertical-align: baseline;
+}
+
+/* Editable HTML wrapper around markdown content */
+.prose .html-container[align="center"] {
+  text-align: center;
+}
+.prose .html-container[align="right"] {
+  text-align: right;
 }
 
 /* Inline keyboard keys */
