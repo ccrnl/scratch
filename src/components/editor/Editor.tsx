@@ -152,6 +152,13 @@ import { Menu, MenuItem, PredefinedMenuItem } from "@tauri-apps/api/menu";
 import { useOptionalNotes } from "../../context/NotesContext";
 import { useTheme } from "../../context/ThemeContext";
 import { Frontmatter } from "./Frontmatter";
+import {
+  HtmlBlock,
+  HtmlInline,
+  Kbd,
+  Subscript,
+  Superscript,
+} from "./HtmlExtensions";
 import { BlockMathEditor } from "./BlockMathEditor";
 import { LinkEditor } from "./LinkEditor";
 import { SearchToolbar, type SearchOptions } from "./SearchToolbar";
@@ -882,6 +889,10 @@ export function Editor({
   // Keep ref in sync with current note ID
   currentNoteIdRef.current = currentNote?.id ?? null;
   currentNotePathRef.current = currentNote?.path ?? null;
+  const resolveHtmlSrc = useCallback(
+    (src: string) => resolveImageDisplaySrc(src, currentNotePathRef.current),
+    [],
+  );
 
   // Get markdown from editor
   const getMarkdown = useCallback(
@@ -1435,6 +1446,11 @@ export function Editor({
         },
       }),
       Frontmatter,
+      HtmlBlock.configure({ resolveSrc: resolveHtmlSrc }),
+      HtmlInline.configure({ resolveSrc: resolveHtmlSrc }),
+      Kbd,
+      Subscript,
+      Superscript,
       Markdown.configure({}),
       SearchHighlight.configure({
         matches: [],
