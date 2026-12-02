@@ -28,6 +28,7 @@ import { lowlight } from "./lowlight";
 import { CodeBlockView } from "./CodeBlockView";
 import { Extension, InputRule } from "@tiptap/core";
 import { Decoration, DecorationSet } from "@tiptap/pm/view";
+import { Slice } from "@tiptap/pm/model";
 import {
   NodeSelection,
   Plugin,
@@ -1460,6 +1461,22 @@ export function Editor({
         spellcheck: "true",
         autocorrect: "on",
         autocapitalize: "sentences",
+      },
+      // Copying a single table cell yields its content, not a one-cell table
+      transformCopied: (slice) => {
+        const table = slice.content.firstChild;
+        if (
+          slice.content.childCount !== 1 ||
+          table?.type.name !== "table" ||
+          table.childCount !== 1 ||
+          table.firstChild?.childCount !== 1
+        ) {
+          return slice;
+        }
+        const cell = table.firstChild.firstChild!;
+        const depth =
+          cell.childCount === 1 && cell.firstChild!.isTextblock ? 1 : 0;
+        return new Slice(cell.content, depth, depth);
       },
       // Serialize copied text as markdown instead of plain text
       clipboardTextSerializer: (slice) => {
