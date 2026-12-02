@@ -674,6 +674,12 @@ html.dark {
 .prose .html-embed-content > :last-child {
   margin-bottom: 0;
 }
+.prose .html-embed-content [align="center"] {
+  text-align: center;
+}
+.prose .html-embed-content [align="right"] {
+  text-align: right;
+}
 .prose .html-embed-content img {
   display: inline-block;
   max-width: 100%;
