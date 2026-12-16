@@ -4818,7 +4818,7 @@ mod tests {
     fn renders_note_title_from_template_without_flattening_it() {
         assert_eq!(
             note_display_title_from_template("{year}/{month}/{day}"),
-            "2026/07/01"
+            chrono::Local::now().format("%Y/%m/%d").to_string()
         );
         assert_eq!(
             note_display_title_from_template("Report {counter}"),
@@ -5476,7 +5476,7 @@ fn set_title_bar_theme(
 }
 
 #[cfg(test)]
-mod tests {
+mod agent_config_tests {
     use super::{extract_tags, is_agent_doc_id, is_config_dir};
 
     #[test]
