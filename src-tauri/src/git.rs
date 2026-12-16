@@ -18,6 +18,35 @@ fn git_cmd() -> Command {
     }
 }
 
+const SSH_CONNECT_TIMEOUT_OPTION: &str = "-o ConnectTimeout=10";
+
+fn compose_ssh_command(env_override: Option<String>, configured: Option<String>) -> String {
+    let base = [env_override, configured]
+        .into_iter()
+        .flatten()
+        .map(|command| command.trim().to_string())
+        .find(|command| !command.is_empty())
+        .unwrap_or_else(|| "ssh".to_string());
+    format!("{} {}", base, SSH_CONNECT_TIMEOUT_OPTION)
+}
+
+/// SSH command for network operations: honours `GIT_SSH_COMMAND` and `core.sshCommand`
+/// (so a custom ssh client keeps working) and adds a connect timeout.
+fn ssh_command(path: &Path) -> String {
+    ssh_command_with_env(path, std::env::var("GIT_SSH_COMMAND").ok())
+}
+
+fn ssh_command_with_env(path: &Path, env_override: Option<String>) -> String {
+    let configured = git_cmd()
+        .args(["config", "--get", "core.sshCommand"])
+        .current_dir(path)
+        .output()
+        .ok()
+        .filter(|output| output.status.success())
+        .map(|output| String::from_utf8_lossy(&output.stdout).into_owned());
+    compose_ssh_command(env_override, configured)
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize, Default)]
 #[serde(rename_all = "camelCase")]
 pub struct GitStatus {
@@ -238,7 +267,7 @@ pub fn commit_all(path: &Path, message: &str) -> GitResult {
 pub fn push(path: &Path) -> GitResult {
     let output = git_cmd()
         .args(["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=10", "push"])
-        .env("GIT_SSH_COMMAND", "ssh -o ConnectTimeout=10")
+        .env("GIT_SSH_COMMAND", ssh_command(path))
         .current_dir(path)
         .output();
 
@@ -270,7 +299,7 @@ pub fn push(path: &Path) -> GitResult {
 pub fn fetch(path: &Path) -> GitResult {
     let output = git_cmd()
         .args(["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=10", "fetch", "--quiet"])
-        .env("GIT_SSH_COMMAND", "ssh -o ConnectTimeout=10")
+        .env("GIT_SSH_COMMAND", ssh_command(path))
         .current_dir(path)
         .output();
 
@@ -302,7 +331,7 @@ pub fn fetch(path: &Path) -> GitResult {
 pub fn pull(path: &Path) -> GitResult {
     let output = git_cmd()
         .args(["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=10", "-c", "pull.rebase=false", "pull"])
-        .env("GIT_SSH_COMMAND", "ssh -o ConnectTimeout=10")
+        .env("GIT_SSH_COMMAND", ssh_command(path))
         .current_dir(path)
         .output();
 
@@ -497,7 +526,7 @@ pub fn remove_remote(path: &Path) -> GitResult {
 pub fn push_with_upstream(path: &Path, branch: &str) -> GitResult {
     let output = git_cmd()
         .args(["-c", "http.lowSpeedLimit=1000", "-c", "http.lowSpeedTime=10", "push", "-u", "origin", branch])
-        .env("GIT_SSH_COMMAND", "ssh -o ConnectTimeout=10")
+        .env("GIT_SSH_COMMAND", ssh_command(path))
         .current_dir(path)
         .output();
 
@@ -570,5 +599,58 @@ fn parse_push_error(stderr: &str) -> String {
         "Remote repository not found. Check the URL.".to_string()
     } else {
         stderr.trim().to_string()
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn ssh_command_defaults_to_ssh_with_timeout() {
+        assert_eq!(compose_ssh_command(None, None), "ssh -o ConnectTimeout=10");
+    }
+
+    #[test]
+    fn ssh_command_uses_configured_client() {
+        let configured = Some("/opt/homebrew/opt/openssh/bin/ssh\n".to_string());
+        assert_eq!(
+            compose_ssh_command(None, configured),
+            "/opt/homebrew/opt/openssh/bin/ssh -o ConnectTimeout=10"
+        );
+    }
+
+    #[test]
+    fn ssh_command_env_override_wins_over_config() {
+        assert_eq!(
+            compose_ssh_command(Some("/custom/ssh -v".to_string()), Some("/other/ssh".to_string())),
+            "/custom/ssh -v -o ConnectTimeout=10"
+        );
+    }
+
+    #[test]
+    fn ssh_command_ignores_blank_values() {
+        assert_eq!(
+            compose_ssh_command(Some("  ".to_string()), Some("\n".to_string())),
+            "ssh -o ConnectTimeout=10"
+        );
+    }
+
+    #[test]
+    fn ssh_command_reads_core_ssh_command_from_repo_config() {
+        let dir = std::env::temp_dir().join(format!("scratch-ssh-cmd-test-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        git_init(&dir).unwrap();
+        let status = git_cmd()
+            .args(["config", "core.sshCommand", "/opt/homebrew/opt/openssh/bin/ssh"])
+            .current_dir(&dir)
+            .status()
+            .unwrap();
+        assert!(status.success());
+
+        let command = ssh_command_with_env(&dir, None);
+        std::fs::remove_dir_all(&dir).unwrap();
+
+        assert_eq!(command, "/opt/homebrew/opt/openssh/bin/ssh -o ConnectTimeout=10");
     }
 }
